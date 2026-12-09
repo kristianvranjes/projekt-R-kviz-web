@@ -20,6 +20,5 @@ public class Quiz {
     private boolean isPublic;
     private Instant createdAt;
     private Instant updatedAt;
-
     private List<Question> questions = new ArrayList<>();
 }
