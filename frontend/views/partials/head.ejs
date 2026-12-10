@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · KvizArena</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="<%= page %>" data-id="<%= id %>" data-next="<%= next %>">
+<header class="top">
+  <a class="logo" href="/">Kviz<b>Arena</b></a>
+  <nav>
+    <a href="/">Javni kvizovi</a>
+    <% if (user) { %>
+      <a href="/moji-kvizovi">Moji kvizovi</a>
+      <a class="btn sm" href="/kviz/novi">+ Novi kviz</a>
+      <span class="muted"><%= user.name %></span>
+      <button id="logout" class="link">Odjava</button>
+    <% } else { %>
+      <a class="btn sm" href="/prijava">Prijava</a>
+    <% } %>
+  </nav>
+</header>
+<main>

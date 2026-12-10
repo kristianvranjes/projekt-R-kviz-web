@@ -1,0 +1,14 @@
+<%- include('partials/head') %>
+<h1><%= id ? 'Uredi kviz' : 'Novi kviz' %></h1>
+<div class="card">
+  <label>Naslov<input id="title" maxlength="200"></label>
+  <label>Opis<input id="desc" maxlength="200"></label>
+  <label class="inline"><input type="checkbox" id="pub"> Javni kviz (vidljiv svima)</label>
+</div>
+<div id="qs"></div>
+<div class="row">
+  <button type="button" id="addq" class="btn ghost">+ Dodaj pitanje</button>
+  <button type="button" id="save" class="btn">Spremi kviz</button>
+</div>
+<p id="msg" class="err"></p>
+<%- include('partials/foot') %>
