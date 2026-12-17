@@ -1,0 +1,14 @@
+# Pokretanje cijele aplikacije: docker compose up -d --build  →  http://localhost
+services:
+  backend:
+    build: ./backend
+    environment:
+      - SERVER_ADDRESS=0.0.0.0   # application.properties veže na 127.0.0.1, što ne radi između kontejnera
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:3000"
+    environment:
+      - API_URL=http://backend:8080
+    depends_on:
+      - backend
