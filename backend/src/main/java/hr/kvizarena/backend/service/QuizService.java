@@ -63,6 +63,7 @@ public class QuizService {
     }
 
     public QuizEditorResponse createQuiz(UUID ownerId, QuizRequest req){
+        quizValidator.validateLoggedIn(ownerId);
         quizValidator.validateQuiz(req);
         Instant now = Instant.now();
         Quiz quiz = new Quiz();
@@ -97,6 +98,7 @@ public class QuizService {
     }
 
     public List<QuizSummaryResponse> getUserQuizzes(UUID userId) {
+        quizValidator.validateLoggedIn(userId);
         return quizRepo.findByOwnerId(userId).stream().sorted(
                 Comparator.comparing(Quiz::getCreatedAt).reversed()
         ).map(quizMapper::toSummaryResponse).toList();
