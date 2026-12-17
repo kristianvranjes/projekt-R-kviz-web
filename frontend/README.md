@@ -14,7 +14,7 @@ Javni kvizovi + pretraga, prijava (privremena, samo ime), moji kvizovi, editor k
 rješavanje s timerom koji prati vrijeme poslužitelja, rezultat s pregledom odgovora, povijest pokušaja, dijeljenje linkom.
 Nije još napravljeno: live kviz, dvoboji i ELO (backend za to ne postoji).
 
-## API koji frontend očekuje (backend treba controllere, trenutno postoji samo `/api/health`)
+## API (implementirano u backendu: `QuizController`, `AttemptController`)
 Korisnik dolazi u zaglavlju `X-User-Id` (UUID) dok se ne napravi prava prijava. Greške: JSON `{ "message": "..." }`.
 
 | Metoda | Putanja | Tijelo → odgovor |
@@ -32,5 +32,10 @@ Korisnik dolazi u zaglavlju `X-User-Id` (UUID) dok se ne napravi prava prijava. 
 | GET | /api/attempts/{id}/result | → `QuizResultResponse` |
 | GET | /api/attempts/mine | → `List<QuizResultResponse>` (završeni pokušaji) |
 
-Backend još treba: `@RestControllerAdvice` koji exceptione pretvara u 400/403/404/409 s `message`, i `AttemptService` (DTO-ovi i modeli već postoje).
-Referentna implementacija logike je u `mock-api.js`.
+Greške pretvara `GlobalExceptionHandler` u backendu. `mock-api.js` ostaje za rad na frontendu bez Jave.
+
+## Pokretanje cijele aplikacije (Docker)
+```
+docker compose up -d --build     # u korijenu repozitorija → http://localhost
+```
+Podaci su u memoriji backenda: restart ili redeploy briše sve kvizove i rezultate.
