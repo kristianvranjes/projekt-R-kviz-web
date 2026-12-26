@@ -123,7 +123,7 @@ public class DuelService {
             else d.setOpponentAttemptId(attemptId);
             duels.save(d);
         }
-        return attemptService.get(attemptId, userId);
+        return attemptService.getAttempt(attemptId, userId);
     }
 
     @Transactional(readOnly = true)

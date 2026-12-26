@@ -29,27 +29,27 @@ public class AttemptController {
     @PostMapping("/quizzes/{id}/attempts")
     @ResponseStatus(HttpStatus.CREATED)
     public AttemptResponse start(@PathVariable UUID id, @CurrentUser UUID userId) {
-        return attemptService.start(id, requireUser(userId));
+        return attemptService.startAttempt(id, requireUser(userId));
     }
 
     @GetMapping("/attempts/mine")
     public List<QuizResultResponse> mine(@CurrentUser UUID userId) {
-        return attemptService.mine(requireUser(userId));
+        return attemptService.getMyResults(requireUser(userId));
     }
 
     @GetMapping("/attempts/{id}")
     public AttemptResponse get(@PathVariable UUID id, @CurrentUser UUID userId) {
-        return attemptService.get(id, requireUser(userId));
+        return attemptService.getAttempt(id, requireUser(userId));
     }
 
     @PostMapping("/attempts/{id}/answers")
     public AttemptResponse answer(@PathVariable UUID id, @CurrentUser UUID userId,
                                   @Valid @RequestBody SubmitAnswerRequest req) {
-        return attemptService.submit(id, requireUser(userId), req);
+        return attemptService.submitAnswer(id, requireUser(userId), req);
     }
 
     @GetMapping("/attempts/{id}/result")
     public QuizResultResponse result(@PathVariable UUID id, @CurrentUser UUID userId) {
-        return attemptService.result(id, requireUser(userId));
+        return attemptService.getResult(id, requireUser(userId));
     }
 }

@@ -21,6 +21,7 @@ import hr.kvizarena.backend.repository.AttemptJpaRepository;
 import hr.kvizarena.backend.repository.AttemptQuizJpaRepository;
 import hr.kvizarena.backend.repository.AttemptRepository;
 import hr.kvizarena.backend.repository.ResultRepository;
+import hr.kvizarena.backend.validator.QuizValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ public class AttemptService {
     static final Duration GRACE = Duration.ofMillis(1500);
 
     private final QuizService quizService;
+    private final QuizValidator quizValidator;
     private final AttemptRepository attempts;
     private final ResultRepository results;
     private final AttemptJpaRepository attemptLocks;
@@ -58,7 +60,8 @@ public class AttemptService {
     private record Loaded(QuizAttempt attempt, Quiz quiz) {}
 
     @Transactional
-    public AttemptResponse start(UUID quizId, UUID userId) {
+    public AttemptResponse startAttempt(UUID quizId, UUID userId) {
+        quizValidator.validateLoggedIn(userId);
         Quiz quiz = quizService.getQuizToPlay(quizId, userId);
         QuizAttempt a = create(quiz, userId);
         return view(a, quiz);
@@ -86,33 +89,41 @@ public class AttemptService {
     }
 
     @Transactional
-    public AttemptResponse get(UUID attemptId, UUID userId) {
+    public AttemptResponse getAttempt(UUID attemptId, UUID userId) {
         Loaded l = lockOwned(attemptId, userId);
         if (refresh(l, Instant.now())) attempts.save(l.attempt());
         return view(l.attempt(), l.quiz());
     }
 
     @Transactional
-    public AttemptResponse submit(UUID attemptId, UUID userId, SubmitAnswerRequest req) {
+    public AttemptResponse submitAnswer(UUID attemptId, UUID userId, SubmitAnswerRequest req) {
         Loaded l = lockOwned(attemptId, userId);
         QuizAttempt a = l.attempt();
         Quiz quiz = l.quiz();
         Instant now = Instant.now();
+
+        // igrač je tu, ali je odgovorio prekasno: pitanje je neodgovoreno, a sljedeće kreće sada
+        if (a.getStatus() == AttemptStatus.IN_PROGRESS) {
+            Question late = quiz.getQuestions().get(a.getCurrentQuestionIndex());
+            if (late.getId().equals(req.questionId()) && now.isAfter(deadline(a, quiz).plus(GRACE))) {
+                a.getAnswers().add(new SubmittedAnswer(late.getId(), new ArrayList<>(), now, false, true, 0));
+                advance(a, quiz, now);
+                attempts.save(a);
+                return view(a, quiz);
+            }
+        }
+
         boolean changed = refresh(l, now);
 
-        boolean alreadyAnswered = a.getAnswers().stream().anyMatch(x -> x.getQuestionId().equals(req.questionId()));
-        if (a.getStatus() != AttemptStatus.IN_PROGRESS) {
-            if (changed) attempts.save(a);
-            if (alreadyAnswered) return view(a, quiz);
-            throw new ConflictException("Pokušaj je već završen.");
-        }
+        if (changed) attempts.save(a);
+        // odgovor je stigao za pitanje kojem je upravo isteklo vrijeme: samo vrati novo stanje
+        boolean justTimedOut = changed && a.getAnswers().stream()
+                .anyMatch(x -> x.getQuestionId().equals(req.questionId()) && x.isTimeOut());
+        if (justTimedOut) return view(a, quiz);
+        if (a.getStatus() != AttemptStatus.IN_PROGRESS) throw new ConflictException("Pokušaj je već završen.");
         Question current = quiz.getQuestions().get(a.getCurrentQuestionIndex());
-        if (!current.getId().equals(req.questionId())) {
-            if (changed) attempts.save(a);
-            // odgovor na pitanje kojem je upravo isteklo vrijeme: samo vrati novo stanje
-            if (alreadyAnswered) return view(a, quiz);
+        if (!current.getId().equals(req.questionId()))
             throw new ConflictException("Odgovor ne pripada trenutnom pitanju.");
-        }
 
         Set<UUID> optionIds = current.getOptions().stream().map(AnswerOption::getId).collect(Collectors.toSet());
         Set<UUID> selected = new LinkedHashSet<>(req.selectedOptionIds());
@@ -139,7 +150,7 @@ public class AttemptService {
     }
 
     @Transactional(readOnly = true)
-    public QuizResultResponse result(UUID attemptId, UUID userId) {
+    public QuizResultResponse getResult(UUID attemptId, UUID userId) {
         QuizAttempt a = attempts.findById(attemptId)
                 .filter(x -> x.getUserId().equals(userId))
                 .orElseThrow(() -> new NotFoundException("Pokušaj nije pronađen."));
@@ -150,7 +161,8 @@ public class AttemptService {
     }
 
     @Transactional(readOnly = true)
-    public List<QuizResultResponse> mine(UUID userId) {
+    public List<QuizResultResponse> getMyResults(UUID userId) {
+        quizValidator.validateLoggedIn(userId);
         return results.findByUserId(userId).stream()
                 .map(r -> toResponse(r, quizOf(r.getAttemptId())))
                 .toList();

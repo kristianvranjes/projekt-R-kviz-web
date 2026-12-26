@@ -1,3 +1,5 @@
+# Samo baza (za razvoj, backend se pokreće iz IDE-a):  docker compose up -d db
+# Cijela aplikacija (baza + backend + frontend):       docker compose up -d --build  →  http://localhost
 services:
   db:
     image: postgres:16
@@ -9,5 +11,28 @@ services:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:               # backend smije krenuti tek kad baza prima spajanja
+      test: ["CMD", "pg_isready", "-U", "kviz", "-d", "kviz"]
+      interval: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    environment:
+      - SERVER_ADDRESS=0.0.0.0                                  # application.properties veže na 127.0.0.1, što ne radi između kontejnera
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/kviz    # unutar Dockera baza je na "db:5432", ne na localhost:5433
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:3000"
+    environment:
+      - API_URL=http://backend:8080
+    depends_on:
+      - backend
+
 volumes:
   pgdata:

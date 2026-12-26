@@ -55,6 +55,10 @@ public class QuizValidator {
         }
     }
 
+    public void validateLoggedIn(UUID userId){
+        if (userId == null)
+            throw new ForbiddenException("Prijava je obavezna.");
+    }
     public void validateOwnership(Quiz quiz, UUID userId){
         if (userId == null || !userId.equals(quiz.getOwnerId()))
             throw new ForbiddenException("Nemate vlasništvo nad ovim kvizom.");
