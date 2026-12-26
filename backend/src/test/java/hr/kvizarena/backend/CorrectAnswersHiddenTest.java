@@ -16,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * Provjerava rješavanje kviza i dvoboj. Live igra (1.5) još ne postoji na backendu,
  * pa njezin test treba dodati kad se napravi.
  */
-@SpringBootTest
+// test provjerava stanje kad je X-User-Id isključen, kao nakon prelaska frontenda na token
+@SpringBootTest(properties = "kvizarena.auth.dozvoli-x-user-id=false")
 @AutoConfigureMockMvc
 @Transactional
 class CorrectAnswersHiddenTest extends ApiTestSupport {

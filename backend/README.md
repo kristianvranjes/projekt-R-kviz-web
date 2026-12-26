@@ -51,7 +51,8 @@ docker compose up -d db
 ## Prijava
 Klijent se registrira ili prijavi i dobije token. Token šalje u zaglavlju
 `Authorization: Bearer <token>`. Zaglavlje `X-User-Id` se više ne prihvaća.
-Za prijelazno razdoblje može se uključiti `kvizarena.auth.dozvoli-x-user-id=true`.
+Privremeno je uključeno `kvizarena.auth.dozvoli-x-user-id=true`, jer frontend još šalje `X-User-Id`.
+Kad frontend prijeđe na token, u `application.properties` treba postaviti `kvizarena.auth.dozvoli-x-user-id=false`.
 
 ## API
 | Metoda | Putanja | Opis |
