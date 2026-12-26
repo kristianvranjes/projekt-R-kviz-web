@@ -10,18 +10,18 @@ import hr.kvizarena.backend.dto.res.QuizResultResponse;
 import hr.kvizarena.backend.exception.ConflictException;
 import hr.kvizarena.backend.exception.ForbiddenException;
 import hr.kvizarena.backend.exception.NotFoundException;
-import hr.kvizarena.backend.mapper.AttemptMapper;
-import hr.kvizarena.backend.mapper.QuizMapper;
 import hr.kvizarena.backend.model.AttemptStatus;
 import hr.kvizarena.backend.model.QuestionType;
-import hr.kvizarena.backend.repository.memory.InMemoAttemptRepository;
-import hr.kvizarena.backend.repository.memory.InMemoQuizRepository;
-import hr.kvizarena.backend.repository.memory.InMemoResultRepository;
+import hr.kvizarena.backend.repository.AttemptJpaRepository;
+import hr.kvizarena.backend.repository.AttemptRepository;
 import hr.kvizarena.backend.service.AttemptService;
 import hr.kvizarena.backend.service.QuizService;
-import hr.kvizarena.backend.validator.QuizValidator;
+import hr.kvizarena.backend.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -29,25 +29,27 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+// Pokušaji se spremaju u bazu, pa test radi sa Springom i bazom (docker compose up -d db).
+// Transakcija se na kraju testa poništi.
+@SpringBootTest
+@Transactional
 public class AttemptServiceTest {
-    private AttemptService attemptService;
-    private InMemoAttemptRepository attemptRepo;
+    @Autowired private AttemptService attemptService;
+    @Autowired private QuizService quizService;
+    @Autowired private UserService userService;
+    @Autowired private AttemptRepository attemptRepo;
+    @Autowired private AttemptJpaRepository attemptEntities;
     private QuizEditorResponse quiz;
     private UUID userId;
 
     @BeforeEach
     void setup() {
-        InMemoQuizRepository quizRepo = new InMemoQuizRepository();
-        QuizValidator validator = new QuizValidator();
-        QuizMapper quizMapper = new QuizMapper();
-        QuizService quizService = new QuizService(quizRepo, quizMapper, validator);
-        attemptRepo = new InMemoAttemptRepository();
-        attemptService = new AttemptService(attemptRepo, new InMemoResultRepository(), quizRepo,
-                quizService, validator, new AttemptMapper(quizMapper));
-
+        UUID ownerId = UUID.randomUUID();
         userId = UUID.randomUUID();
+        userService.ensureExists(ownerId);
+        userService.ensureExists(userId);
         // javni kviz s dva pitanja: T/N (10 bodova) i višestruki odabir (20 bodova)
-        quiz = quizService.createQuiz(UUID.randomUUID(), new QuizRequest("Kviz", "", true, List.of(
+        quiz = quizService.createQuiz(ownerId, new QuizRequest("Kviz", "", true, List.of(
                 new QuestionRequest("Zemlja je okrugla.", QuestionType.TRUE_FALSE, 10, 10, List.of(
                         new AnswerOptionRequest("Točno", true),
                         new AnswerOptionRequest("Netočno", false))),
@@ -91,8 +93,9 @@ public class AttemptServiceTest {
     void lateAnswerCountsAsTimedOut() {
         AttemptResponse attempt = attemptService.startAttempt(quiz.id(), userId);
         // pomaknemo početak pitanja u prošlost, kao da je vrijeme isteklo
-        attemptRepo.findById(attempt.attemptId()).orElseThrow()
-                .setCurrentQuestionStartedAt(Instant.now().minusSeconds(60));
+        var entity = attemptEntities.findById(attempt.attemptId()).orElseThrow();
+        entity.setCurrentQuestionStartedAt(Instant.now().minusSeconds(60));
+        attemptEntities.saveAndFlush(entity);
 
         answer(attempt, List.of(optionId(0, 0)));
         var saved = attemptRepo.findById(attempt.attemptId()).orElseThrow();

@@ -1,8 +1,10 @@
 package hr.kvizarena.backend.controller;
 
+import hr.kvizarena.backend.auth.CurrentUser;
 import hr.kvizarena.backend.dto.req.SubmitAnswerRequest;
 import hr.kvizarena.backend.dto.res.AttemptResponse;
 import hr.kvizarena.backend.dto.res.QuizResultResponse;
+import hr.kvizarena.backend.exception.UnauthorizedException;
 import hr.kvizarena.backend.service.AttemptService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,45 +14,42 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-// Rute za rješavanje kviza (pokušaje) i rezultate.
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class AttemptController {
+
     private final AttemptService attemptService;
 
-    // započni novo rješavanje kviza
-    @PostMapping("/quizzes/{quizId}/attempts")
+    static UUID requireUser(UUID userId) {
+        if (userId == null) throw new UnauthorizedException("Prijava je obavezna.");
+        return userId;
+    }
+
+    @PostMapping("/quizzes/{id}/attempts")
     @ResponseStatus(HttpStatus.CREATED)
-    public AttemptResponse startAttempt(@PathVariable UUID quizId,
-                                        @RequestHeader(value = "X-User-Id", required = false) UUID userId) {
-        return attemptService.startAttempt(quizId, userId);
+    public AttemptResponse start(@PathVariable UUID id, @CurrentUser UUID userId) {
+        return attemptService.startAttempt(id, requireUser(userId));
     }
 
-    // povijest: svi završeni pokušaji prijavljenog korisnika
     @GetMapping("/attempts/mine")
-    public List<QuizResultResponse> getMyResults(@RequestHeader(value = "X-User-Id", required = false) UUID userId) {
-        return attemptService.getMyResults(userId);
+    public List<QuizResultResponse> mine(@CurrentUser UUID userId) {
+        return attemptService.getMyResults(requireUser(userId));
     }
 
-    // trenutno stanje pokušaja (koristi se za nastavak nakon osvježavanja stranice)
     @GetMapping("/attempts/{id}")
-    public AttemptResponse getAttempt(@PathVariable UUID id,
-                                      @RequestHeader(value = "X-User-Id", required = false) UUID userId) {
-        return attemptService.getAttempt(id, userId);
+    public AttemptResponse get(@PathVariable UUID id, @CurrentUser UUID userId) {
+        return attemptService.getAttempt(id, requireUser(userId));
     }
 
-    // predaja odgovora na trenutno pitanje
     @PostMapping("/attempts/{id}/answers")
-    public AttemptResponse submitAnswer(@PathVariable UUID id,
-                                        @RequestHeader(value = "X-User-Id", required = false) UUID userId,
-                                        @Valid @RequestBody SubmitAnswerRequest request) {
-        return attemptService.submitAnswer(id, userId, request);
+    public AttemptResponse answer(@PathVariable UUID id, @CurrentUser UUID userId,
+                                  @Valid @RequestBody SubmitAnswerRequest req) {
+        return attemptService.submitAnswer(id, requireUser(userId), req);
     }
 
     @GetMapping("/attempts/{id}/result")
-    public QuizResultResponse getResult(@PathVariable UUID id,
-                                        @RequestHeader(value = "X-User-Id", required = false) UUID userId) {
-        return attemptService.getResult(id, userId);
+    public QuizResultResponse result(@PathVariable UUID id, @CurrentUser UUID userId) {
+        return attemptService.getResult(id, requireUser(userId));
     }
 }

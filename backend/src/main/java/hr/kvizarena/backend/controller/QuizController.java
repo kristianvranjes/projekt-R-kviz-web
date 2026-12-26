@@ -1,12 +1,12 @@
 package hr.kvizarena.backend.controller;
 
+import hr.kvizarena.backend.auth.CurrentUser;
 import hr.kvizarena.backend.dto.req.QuizRequest;
 import hr.kvizarena.backend.dto.res.QuizEditorResponse;
 import hr.kvizarena.backend.dto.res.QuizResponse;
 import hr.kvizarena.backend.dto.res.QuizSummaryResponse;
-import hr.kvizarena.backend.exception.ForbiddenException;
+import hr.kvizarena.backend.exception.UnauthorizedException;
 import hr.kvizarena.backend.service.QuizService;
-import hr.kvizarena.backend.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,13 +21,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class QuizController {
 
-    private static final String USER = "X-User-Id";
-
     private final QuizService quizService;
-    private final UserService userService;
 
     private UUID requireUser(UUID userId) {
-        if (userId == null) throw new ForbiddenException("Prijava je obavezna.");
+        if (userId == null) throw new UnauthorizedException("Prijava je obavezna.");
         return userId;
     }
 
@@ -37,34 +34,32 @@ public class QuizController {
     }
 
     @GetMapping("/mine")
-    public List<QuizSummaryResponse> mine(@RequestHeader(value = USER, required = false) UUID userId) {
+    public List<QuizSummaryResponse> mine(@CurrentUser UUID userId) {
         return userId == null ? List.of() : quizService.getUserQuizzes(userId);
     }
 
     @PostMapping
     public ResponseEntity<QuizEditorResponse> create(
-            @RequestHeader(value = USER, required = false) UUID userId,
+            @CurrentUser UUID userId,
             @Valid @RequestBody QuizRequest req) {
-        UUID user = requireUser(userId);
-        userService.ensureExists(user);
-        return ResponseEntity.status(HttpStatus.CREATED).body(quizService.createQuiz(user, req));
+        return ResponseEntity.status(HttpStatus.CREATED).body(quizService.createQuiz(requireUser(userId), req));
     }
 
     @GetMapping("/{id}")
     public QuizResponse get(@PathVariable UUID id,
-                            @RequestHeader(value = USER, required = false) UUID userId) {
+                            @CurrentUser UUID userId) {
         return quizService.getQuiz(id, userId);
     }
 
     @GetMapping("/{id}/edit")
     public QuizEditorResponse edit(@PathVariable UUID id,
-                                   @RequestHeader(value = USER, required = false) UUID userId) {
+                                   @CurrentUser UUID userId) {
         return quizService.getQuizEdit(id, requireUser(userId));
     }
 
     @PutMapping("/{id}")
     public QuizEditorResponse update(@PathVariable UUID id,
-                                     @RequestHeader(value = USER, required = false) UUID userId,
+                                     @CurrentUser UUID userId,
                                      @Valid @RequestBody QuizRequest req) {
         return quizService.updateQuiz(id, requireUser(userId), req);
     }
@@ -72,7 +67,7 @@ public class QuizController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id,
-                       @RequestHeader(value = USER, required = false) UUID userId) {
+                       @CurrentUser UUID userId) {
         quizService.deleteQuiz(id, requireUser(userId));
     }
 }
